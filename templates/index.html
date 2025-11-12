@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MST Visualizer - Prim's & Borůvka's</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #f9fafb;
+      text-align: center;
+    }
+    h1 {
+      background: #4f46e5;
+      color: white;
+      padding: 15px;
+    }
+    #input-section {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      width: 65%;
+      margin: 20px auto;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    input {
+      margin: 5px;
+      padding: 7px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+    }
+    button {
+      background: #4f46e5;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      margin: 5px;
+    }
+    button:hover {
+      background: #4338ca;
+    }
+    #edges {
+      background: #f3f4f6;
+      width: 50%;
+      margin: 10px auto;
+      padding: 10px;
+      border-radius: 5px;
+      white-space: pre;
+    }
+    img {
+      margin-top: 15px;
+      max-width: 90%;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Minimum Spanning Tree Visualizer</h1>
+
+  <div id="input-section">
+    <label>Node 1:</label><input id="node1" size="3">
+    <label>Node 2:</label><input id="node2" size="3">
+    <label>Weight:</label><input id="weight" type="number" size="3">
+    <button id="addEdge">Add Edge</button>
+    <br><br>
+    <label>Start Node (for Prim’s):</label>
+    <input id="startNode" size="3">
+    <br><br>
+  </div>
+
+  <h3>Edges:</h3>
+  <div id="edges"></div>
+  <div>
+    <h3>Prim’s Algorithm</h3>
+    <button id="primPrev">Previous Step</button>
+    <button id="primStep">Next Step</button>
+    <button id="primFinal">Final MST</button>
+  </div>
+
+  <div>
+    <h3>Borůvka’s Algorithm</h3>
+    <button id="boruvkaPrev">Previous Step</button>
+    <button id="boruvkaStep">Next Step</button>
+    <button id="boruvkaFinal">Final MST</button>
+  </div>
+
+  <h2 id="algoTitle"></h2>
+  <h3 id="totalWeight"></h3>
+  <img id="graph-img" style="display:none;" />
+
+  <script>
+    let edges = [];
+    let primStep = -1;
+    let boruvkaStep = -1;
+
+    document.getElementById('addEdge').addEventListener('click', () => {
+      const node1 = document.getElementById('node1').value.trim();
+      const node2 = document.getElementById('node2').value.trim();
+      const weight = parseFloat(document.getElementById('weight').value);
+
+      if (!node1 || !node2 || isNaN(weight)) {
+        alert("Enter valid inputs!");
+        return;
+      }
+
+      edges.push({ node1, node2, weight });
+      document.getElementById('edges').textContent =
+        edges.map(e => `${e.node1} ${e.node2} ${e.weight}`).join('\n');
+
+      document.getElementById('node1').value = '';
+      document.getElementById('node2').value = '';
+      document.getElementById('weight').value = '';
+      primStep = -1;
+      boruvkaStep = -1;
+    });
+
+    async function runStep(algo, direction) {
+      const startNode = document.getElementById('startNode').value.trim();
+
+      if (algo === 'prim') {
+        primStep += direction;
+        if (primStep < 0) primStep = -1;
+      } else {
+        boruvkaStep += direction;
+        if (boruvkaStep < 0) boruvkaStep = -1;
+      }
+
+      const step = algo === 'prim' ? primStep : boruvkaStep;
+
+      try {
+        const res = await axios.post('/next_step', { edges, startNode, algo, step });
+        const data = res.data;
+        document.getElementById('algoTitle').innerText =
+          `Step ${step + 1} - ${algo.toUpperCase()}`;
+        document.getElementById('totalWeight').innerText =
+          `Current Weight: ${data.totalWeight}`;
+        document.getElementById('graph-img').src =
+          `data:image/png;base64,${data.image}`;
+        document.getElementById('graph-img').style.display = 'block';
+      } catch (err) {
+        alert("Error generating step. Make sure backend is running!");
+      }
+    }
+
+    async function runFinal(algo) {
+      const startNode = document.getElementById('startNode').value.trim();
+      try {
+        const res = await axios.post('/final_mst', { edges, startNode, algo });
+        const data = res.data;
+        document.getElementById('algoTitle').innerText =
+          `✅ Final MST (${algo.toUpperCase()})`;
+        document.getElementById('totalWeight').innerText =
+          `Total Weight: ${data.totalWeight}`;
+        document.getElementById('graph-img').src =
+          `data:image/png;base64,${data.image}`;
+        document.getElementById('graph-img').style.display = 'block';
+      } catch (err) {
+        alert("Error running final MST. Check backend.");
+      }
+    }
+
+    document.getElementById('primPrev').addEventListener('click', () => runStep('prim', -1));
+    document.getElementById('primStep').addEventListener('click', () => runStep('prim', 1));
+    document.getElementById('boruvkaPrev').addEventListener('click', () => runStep('boruvka', -1));
+    document.getElementById('boruvkaStep').addEventListener('click', () => runStep('boruvka', 1));
+    document.getElementById('primFinal').addEventListener('click', () => runFinal('prim'));
+    document.getElementById('boruvkaFinal').addEventListener('click', () => runFinal('boruvka'));
+  </script>
+</body>
+</html>
